@@ -1,0 +1,129 @@
+<resources>
+    <string name="app_name">MimDock</string>
+    <string name="app_tagline">Apple Glass Multitasking Dock</string>
+
+    <!-- Navigation tabs -->
+    <string name="tab_dock">Dock</string>
+    <string name="tab_apps">Apps</string>
+    <string name="tab_motion">Style</string>
+
+    <!-- Overlay service status & controls -->
+    <string name="dock_status_active">Permanent Dock Active</string>
+    <string name="dock_status_inactive">In-App Live Preview</string>
+    <string name="dock_status_active_desc">Fixed across all apps for effortless switching. Long-press any icon for quick actions.</string>
+    <string name="dock_status_inactive_desc">Enable overlay access to keep MimDock anchored over every app.</string>
+    <string name="action_enable_dock">Start Permanent Dock</string>
+    <string name="action_disable_dock">Stop Permanent Dock</string>
+    <string name="action_grant_overlay">Allow Overlay</string>
+    <string name="action_grant_usage">Allow Usage Access</string>
+    <string name="action_grant_notifications">Allow Notifications</string>
+
+    <!-- Permission chips -->
+    <string name="perm_overlay_label">Overlay</string>
+    <string name="perm_usage_label">Running Apps</string>
+    <string name="perm_notif_label">Service Alert</string>
+    <string name="perm_granted">Ready</string>
+    <string name="perm_needed">Setup</string>
+
+    <!-- Dock placement -->
+    <string name="position_section_title">Dock Placement</string>
+    <string name="position_bottom_title">Bottom Bar</string>
+    <string name="position_bottom_desc">Flush horizontal glass dock along the bottom edge</string>
+    <string name="position_right_title">Right Rail</string>
+    <string name="position_right_desc">Vertical glass sidebar along the right edge (top, middle, or bottom)</string>
+    <string name="position_left_title">Left Rail</string>
+    <string name="position_left_desc">Vertical glass sidebar along the left edge (top, middle, or bottom)</string>
+
+    <!-- Sidebar anchor & shift -->
+    <string name="sidebar_position_title">Sidebar Vertical Position</string>
+    <string name="sidebar_anchor_top">Top</string>
+    <string name="sidebar_anchor_middle">Middle</string>
+    <string name="sidebar_anchor_bottom">Bottom</string>
+    <string name="sidebar_shift_label">Vertical Shift</string>
+    <string name="toggle_sidebar_drag">Drag Handle to Shift Sidebar</string>
+    <string name="sidebar_drag_hint">Drag the small top grip on the sidebar to shift it up or down anytime.</string>
+
+    <!-- Landscape fullscreen behavior -->
+    <string name="landscape_section_title">Landscape &amp; Widescreen</string>
+    <string name="landscape_hide_title">Auto-Hide (Disable)</string>
+    <string name="landscape_hide_desc">Completely hide and disable the dock in landscape or widescreen videos</string>
+    <string name="landscape_dim_title">Auto-Dim</string>
+    <string name="landscape_dim_desc">Fade to subtle ghost glass in landscape; brightens on touch</string>
+    <string name="landscape_tuck_title">Auto-Tuck</string>
+    <string name="landscape_tuck_desc">Tuck into a slim frosted edge tab during landscape video or games</string>
+    <string name="landscape_visible_title">Always Full</string>
+    <string name="landscape_visible_desc">Keep dock at full glass brightness in landscape</string>
+
+    <!-- Long-press quick menu -->
+    <string name="quick_action_pin">Pin</string>
+    <string name="quick_action_unpin">Unpin</string>
+    <string name="quick_action_hide">Hide</string>
+    <string name="quick_action_info">Info</string>
+
+    <!-- Sections -->
+    <string name="section_pinned_title">Selected Dock Apps</string>
+    <string name="section_running_title">Running &amp; Recent</string>
+    <string name="section_pinned_empty">Pick apps in the Apps tab to pin them permanently to your dock.</string>
+    <string name="section_running_empty_no_perm">Grant Usage Access or switch apps via the dock to track active apps in real time.</string>
+    <string name="section_running_empty">Open or switch to an app to see it appear here with live indicators.</string>
+
+    <!-- Apps tab -->
+    <string name="search_apps_hint">Search installed apps…</string>
+    <string name="filter_all">All</string>
+    <string name="filter_pinned">Pinned</string>
+    <string name="filter_running">Running</string>
+    <string name="filter_work">Work</string>
+    <string name="filter_hidden">Hidden</string>
+    <string name="badge_work">Work</string>
+    <string name="work_profile_paused">Work paused</string>
+    <string name="action_unhide">Unhide</string>
+    <string name="action_unhide_all">Restore All</string>
+    <string name="apps_empty_search">No matching apps found</string>
+    <string name="apps_empty_work">No Work Profile apps found. Make sure your Google Work Profile is set up on this device.</string>
+    <string name="apps_empty_hidden">No hidden apps. Tap the eye icon on any app or long-press a dock icon to hide it.</string>
+
+    <!-- Motion & style tab -->
+    <string name="motion_preset_title">Transition Animation</string>
+    <string name="motion_wave_title">Fluid Wave</string>
+    <string name="motion_wave_desc">Smooth spring magnification as you glide across icons</string>
+    <string name="motion_bounce_title">Spring Bounce</string>
+    <string name="motion_bounce_desc">Elastic press-and-pop launch pulse with energetic spring settle</string>
+    <string name="motion_glide_title">Minimal Glide</string>
+    <string name="motion_glide_desc">Crisp, understated scale highlight for ultra-fast switching</string>
+    <string name="style_appearance_title">Apple Glass &amp; Layout</string>
+    <string name="style_icon_size">Icon Size</string>
+    <string name="style_glass_opacity">Frost Opacity</string>
+    <string name="style_corner_radius">Corner Smoothness</string>
+    <string name="style_bottom_offset">Bottom Edge Gap</string>
+    <string name="style_max_running">Max Running Slots</string>
+    <string name="style_behavior_title">Multitasking Behavior</string>
+    <string name="toggle_show_running">Show Running Apps Tray</string>
+    <string name="toggle_show_dots">Running Indicator Dots</string>
+    <string name="toggle_show_tooltip">Show Compact App Labels</string>
+    <string name="toggle_haptics">Haptic Feedback</string>
+    <string name="toggle_auto_hide_keyboard">Auto-Hide When Keyboard Opens</string>
+    <string name="toggle_start_on_boot">Start Automatically After Reboot</string>
+    <string name="boot_autostart_hint">Automatically restores the permanent dock after restarting your phone when Overlay access is granted.</string>
+
+    <!-- Notification channel -->
+    <string name="notif_channel_name">Persistent Dock Service</string>
+    <string name="notif_channel_desc">Keeps MimDock anchored on screen for fast multitasking.</string>
+    <string name="notif_title">MimDock is active</string>
+    <string name="notif_text">Tap to configure placement, hidden apps, or glass style.</string>
+    <string name="notif_action_stop">Stop Dock</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_move_left">Move app earlier</string>
+    <string name="cd_move_right">Move app later</string>
+    <string name="cd_unpin_app">Remove from dock</string>
+    <string name="cd_pin_app">Pin to dock</string>
+    <string name="cd_hide_app">Hide app from dock</string>
+    <string name="cd_unhide_app">Unhide app</string>
+    <string name="cd_launch_app">Switch to %1$s</string>
+    <string name="cd_dismiss_menu">Dismiss quick actions</string>
+    <string name="cd_expand_tucked_dock">Expand tucked dock</string>
+    <string name="cd_tuck_dock">Tuck dock</string>
+    <string name="cd_drag_sidebar">Drag to shift sidebar vertically</string>
+    <string name="cd_refresh_running">Refresh running apps</string>
+</resources>

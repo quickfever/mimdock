@@ -1,0 +1,45 @@
+# Gradle & Kotlin build caches
+.gradle/
+.kotlin/
+/build/
+*/build/
+.build-outputs/
+.externalNativeBuild/
+.cxx/
+/captures/
+
+# Android Studio / IntelliJ IDEA
+*.iml
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+/.idea/deploymentTargetDropDown.xml
+/.idea/deploymentTargetSelector.xml
+/.idea/tasks.xml
+/.idea/usage.statistics.xml
+/.idea/shelf/
+
+# Local environment, secrets & signing keystores
+/local.properties
+local.properties
+.env
+.env.local
+debug.keystore
+*.jks
+*.keystore
+
+# Build artifacts & diagnostics
+*.apk
+*.aab
+*.ap_
+*.dex
+*.hprof
+
+# OS & workspace metadata
+.DS_Store
+Thumbs.db
+.android-preview/
+.aistudio/

@@ -1,0 +1,138 @@
+name: Android CI & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Also publish a GitHub Release (requires a release tag below)'
+        type: boolean
+        default: false
+      release_tag:
+        description: 'Release tag name if creating a release (e.g. v1.0.0)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Prepare debug keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+
+      - name: Set up Gradle (latest current release)
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 'current'
+
+      - name: Run unit & Robolectric tests
+        run: gradle :app:testDebugUnitTest --warning-mode=none --stacktrace
+
+      - name: Build Debug APK
+        run: gradle :app:assembleDebug --warning-mode=none --stacktrace
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mimdock-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Determine release context
+        id: release_ctx
+        env:
+          INPUT_CREATE_RELEASE: ${{ inputs.create_release }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          SHOULD_RELEASE="false"
+          TAG_NAME=""
+
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            SHOULD_RELEASE="true"
+            TAG_NAME="${GITHUB_REF_NAME}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]] && [[ "${INPUT_CREATE_RELEASE}" == "true" ]] && [[ -n "${INPUT_RELEASE_TAG}" ]]; then
+            SHOULD_RELEASE="true"
+            TAG_NAME="${INPUT_RELEASE_TAG}"
+          fi
+
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed Release APK (if signing secrets are configured)
+        if: steps.release_ctx.outputs.should_release == 'true'
+        id: release_apk
+        env:
+          TAG: ${{ steps.release_ctx.outputs.tag_name }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p release-dist
+
+          if [[ -n "$KEYSTORE_BASE64" && -n "$STORE_PASSWORD" && -n "$KEY_PASSWORD" ]]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+            export KEYSTORE_PATH="${GITHUB_WORKSPACE}/my-upload-key.jks"
+            gradle :app:assembleRelease --warning-mode=none --stacktrace
+            APK_SRC=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+            APK_OUT="release-dist/MimDock-${TAG}-release.apk"
+            cp "$APK_SRC" "$APK_OUT"
+            rm -f my-upload-key.jks
+          else
+            APK_SRC=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+            APK_OUT="release-dist/MimDock-${TAG}.apk"
+            cp "$APK_SRC" "$APK_OUT"
+          fi
+
+          echo "apk_path=${APK_OUT}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        if: steps.release_ctx.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release_ctx.outputs.tag_name }}
+          name: MimDock ${{ steps.release_ctx.outputs.tag_name }}
+          generate_release_notes: true
+          files: ${{ steps.release_apk.outputs.apk_path }}

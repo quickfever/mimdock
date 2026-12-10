@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Keep GitHub Actions workflows up to date automatically
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  # Keep Gradle dependencies & plugins up to date automatically
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

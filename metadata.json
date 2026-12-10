@@ -1,0 +1,6 @@
+{
+  "name": "MimDock",
+  "description": "A permanent Apple-glass floating multitasking dock for Android supporting bottom bar and shiftable sidebars, pinned and running apps, Google Work Profile apps, keyboard auto-hide, and smooth spring animations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
