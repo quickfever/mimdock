@@ -56,6 +56,16 @@ class InstalledAppsRepository(private val context: Context) {
 
     private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
 
+    fun invalidatePackageIcons(packageName: String) {
+        iconCache.keys.removeAll { key ->
+            key == packageName || key.startsWith("$packageName@")
+        }
+    }
+
+    fun clearIconCache() {
+        iconCache.clear()
+    }
+
     suspend fun loadInstalledApps(): List<DockAppInfo> = withContext(Dispatchers.IO) {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
         val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager
@@ -131,6 +141,11 @@ class InstalledAppsRepository(private val context: Context) {
                 seenKeys = seenKeys,
                 outList = result
             )
+        }
+
+        // Prune cached bitmaps for uninstalled or removed profile apps
+        if (seenKeys.isNotEmpty()) {
+            iconCache.keys.retainAll(seenKeys)
         }
 
         result.sortedWith(

@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -124,12 +126,18 @@ fun DockStudioScreen(
 
     val dockPosition = uiState.preferences.dockPosition
     val isVerticalSidebar = dockPosition.isVerticalSidebar
+    val navBarBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
     val isKeyboardOpen = WindowInsets.ime.getBottom(density) > 0
     val hidePreviewForKeyboard = uiState.preferences.autoHideOnKeyboard && isKeyboardOpen
     val hideForLandscape = uiState.preferences.landscapeMode == LandscapeDockMode.AUTO_HIDE && isLandscape
     val compactScale = (uiState.preferences.iconSizeDp / 36f).coerceIn(0.5f, 1f)
     val sidebarWidthClearance = (uiState.preferences.iconSizeDp + 24f * compactScale + 10f).dp
-    val bottomClearance = if (isVerticalSidebar || hideForLandscape) 28.dp else (uiState.preferences.iconSizeDp + 74f * compactScale).dp
+    val bottomClearance = navBarBottomDp + if (isVerticalSidebar || hideForLandscape) {
+        28.dp
+    } else {
+        (uiState.preferences.iconSizeDp + 74f * compactScale).dp + uiState.preferences.bottomOffsetDp.dp
+    }
     val startClearance = if (!hideForLandscape && dockPosition == DockPosition.LEFT_VERTICAL) sidebarWidthClearance else 0.dp
     val endClearance = if (!hideForLandscape && dockPosition == DockPosition.RIGHT_VERTICAL) sidebarWidthClearance else 0.dp
 
@@ -137,6 +145,11 @@ fun DockStudioScreen(
     var liveFraction by remember { mutableFloatStateOf(uiState.preferences.sidebarVerticalFraction) }
     var isDraggingPreview by remember { mutableStateOf(false) }
     var measuredPreviewHeightPx by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(dockPosition) {
+        isDraggingPreview = false
+        measuredPreviewHeightPx = 0
+    }
 
     LaunchedEffect(uiState.preferences.sidebarVerticalFraction, isDraggingPreview) {
         if (!isDraggingPreview) {
@@ -146,8 +159,8 @@ fun DockStudioScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val containerHeightPx = with(density) { maxHeight.toPx() }
-        val statusBarReservePx = with(density) { 44.dp.toPx() }
-        val bottomBaseOffsetPx = with(density) { uiState.preferences.bottomOffsetDp.dp.toPx() }
+        val statusBarReservePx = statusBarTopPx.takeIf { it > 0 }?.toFloat() ?: with(density) { 44.dp.toPx() }
+        val bottomBaseOffsetPx = with(density) { (navBarBottomDp + uiState.preferences.bottomOffsetDp.dp).toPx() }
         val dockHeightPx = if (measuredPreviewHeightPx > 0) measuredPreviewHeightPx.toFloat() else with(density) { 320.dp.toPx() }
         val maxShiftPx = (containerHeightPx - dockHeightPx - statusBarReservePx - bottomBaseOffsetPx).coerceAtLeast(1f)
 
@@ -155,7 +168,7 @@ fun DockStudioScreen(
             val shiftPx = bottomBaseOffsetPx + ((1f - liveFraction.coerceIn(0f, 1f)) * maxShiftPx)
             with(density) { shiftPx.toDp() }
         } else {
-            uiState.preferences.bottomOffsetDp.dp
+            navBarBottomDp + uiState.preferences.bottomOffsetDp.dp
         }
 
         val animatedBottomPadding by animateDpAsState(

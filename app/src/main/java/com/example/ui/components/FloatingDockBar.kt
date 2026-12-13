@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -415,6 +417,9 @@ private fun HorizontalBottomGlassDock(
     )
 
     val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val maxFocusDistancePx = with(density) { 56.dp.toPx() }
+    val currentOnFocusIndexChange by rememberUpdatedState(onFocusIndexChange)
     val iconSize = preferences.iconSizeDp.dp
     val itemSpacing = (6f * compactScale).dp
     var rowRootLeftX by remember { mutableIntStateOf(0) }
@@ -462,23 +467,28 @@ private fun HorizontalBottomGlassDock(
                         rowRootLeftX = coords.positionInRoot().x.toInt()
                     }
                     .horizontalScroll(scrollState)
-                    .pointerInput(allVisibleApps.size, preferences.animationPreset) {
+                    .pointerInput(allVisibleApps.size, preferences.animationPreset, maxFocusDistancePx) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val startX = down.position.x + rowRootLeftX
-                            onFocusIndexChange(findNearestIndex(startX, itemCenterAxisMap))
+                            var lastFocused = -1
+                            try {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startX = down.position.x + rowRootLeftX
+                                lastFocused = findNearestIndex(startX, itemCenterAxisMap, maxFocusDistancePx)
+                                currentOnFocusIndexChange(lastFocused)
 
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                if (!change.pressed) {
-                                    onFocusIndexChange(-1)
-                                    break
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val activeChange = event.changes.firstOrNull { it.pressed } ?: break
+                                    val currentX = activeChange.position.x + rowRootLeftX
+                                    val nearest = findNearestIndex(currentX, itemCenterAxisMap, maxFocusDistancePx)
+                                    if (nearest != lastFocused) {
+                                        lastFocused = nearest
+                                        currentOnFocusIndexChange(nearest)
+                                    }
                                 }
-                                val currentX = change.position.x + rowRootLeftX
-                                val nearest = findNearestIndex(currentX, itemCenterAxisMap)
-                                if (nearest != focusedIndex) {
-                                    onFocusIndexChange(nearest)
+                            } finally {
+                                if (lastFocused != -1) {
+                                    currentOnFocusIndexChange(-1)
                                 }
                             }
                         }
@@ -609,6 +619,11 @@ private fun VerticalGlassSidebar(
     }
 
     val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val maxFocusDistancePx = with(density) { 56.dp.toPx() }
+    val currentOnFocusIndexChange by rememberUpdatedState(onFocusIndexChange)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val iconSize = preferences.iconSizeDp.dp
     val itemSpacing = (6f * compactScale).dp
     var colRootTopY by remember { mutableIntStateOf(0) }
@@ -674,10 +689,10 @@ private fun VerticalGlassSidebar(
                             detectVerticalDragGestures(
                                 onVerticalDrag = { change, dragAmount ->
                                     change.consume()
-                                    onDragDelta(dragAmount)
+                                    currentOnDragDelta?.invoke(dragAmount)
                                 },
-                                onDragEnd = { onDragEnd?.invoke() },
-                                onDragCancel = { onDragEnd?.invoke() }
+                                onDragEnd = { currentOnDragEnd?.invoke() },
+                                onDragCancel = { currentOnDragEnd?.invoke() }
                             )
                         }
                         .semantics { contentDescription = dragCd }
@@ -707,23 +722,28 @@ private fun VerticalGlassSidebar(
                         colRootTopY = coords.positionInRoot().y.toInt()
                     }
                     .verticalScroll(scrollState)
-                    .pointerInput(allVisibleApps.size, preferences.animationPreset) {
+                    .pointerInput(allVisibleApps.size, preferences.animationPreset, maxFocusDistancePx) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val startY = down.position.y + colRootTopY
-                            onFocusIndexChange(findNearestIndex(startY, itemCenterAxisMap))
+                            var lastFocused = -1
+                            try {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val startY = down.position.y + colRootTopY
+                                lastFocused = findNearestIndex(startY, itemCenterAxisMap, maxFocusDistancePx)
+                                currentOnFocusIndexChange(lastFocused)
 
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull() ?: break
-                                if (!change.pressed) {
-                                    onFocusIndexChange(-1)
-                                    break
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val activeChange = event.changes.firstOrNull { it.pressed } ?: break
+                                    val currentY = activeChange.position.y + colRootTopY
+                                    val nearest = findNearestIndex(currentY, itemCenterAxisMap, maxFocusDistancePx)
+                                    if (nearest != lastFocused) {
+                                        lastFocused = nearest
+                                        currentOnFocusIndexChange(nearest)
+                                    }
                                 }
-                                val currentY = change.position.y + colRootTopY
-                                val nearest = findNearestIndex(currentY, itemCenterAxisMap)
-                                if (nearest != focusedIndex) {
-                                    onFocusIndexChange(nearest)
+                            } finally {
+                                if (lastFocused != -1) {
+                                    currentOnFocusIndexChange(-1)
                                 }
                             }
                         }
@@ -1265,7 +1285,11 @@ private fun EmptyDockPlaceholder() {
     }
 }
 
-private fun findNearestIndex(pos: Float, centers: Map<Int, Float>): Int {
+private fun findNearestIndex(
+    pos: Float,
+    centers: Map<Int, Float>,
+    maxDistancePx: Float
+): Int {
     if (centers.isEmpty()) return -1
     var nearestIndex = -1
     var bestDist = Float.MAX_VALUE
@@ -1276,5 +1300,5 @@ private fun findNearestIndex(pos: Float, centers: Map<Int, Float>): Int {
             nearestIndex = idx
         }
     }
-    return if (bestDist < 140f) nearestIndex else -1
+    return if (bestDist < maxDistancePx) nearestIndex else -1
 }

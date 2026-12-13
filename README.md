@@ -4,6 +4,9 @@ A permanent, Apple-inspired frosted white glass floating multitasking dock for A
 
 MimDock stays anchored on your screen across apps so you can switch between pinned apps, recently active apps, and Google Work Profile apps with smooth spring animations—without leaving what you are doing.
 
+> [!NOTE]
+> **Purely Vibe-Coded Project:** MimDock is a 100% vibe-coded personal app built through iterative AI-assisted prompting, experimentation, and real-device tweaking rather than traditional hand-written engineering. It works great for daily use, but it is shared **as-is** with no guarantees—expect the occasional quirk across different Android skins and OEMs. Feel free to fork it, inspect the code, open issues, or submit pull requests!
+
 ---
 
 ## Screenshots

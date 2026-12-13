@@ -55,6 +55,7 @@ import com.example.ui.components.FloatingDockBar
 import com.example.ui.theme.FlowDockTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -91,35 +92,60 @@ class DockOverlayService : Service() {
     private var isProfileReceiverRegistered: Boolean = false
     private var isLauncherCallbackRegistered: Boolean = false
     private var launcherAppsService: LauncherApps? = null
+    private var reloadAppsJob: Job? = null
+    private var lastDockPosition: DockPosition? = null
 
     private val installedAppsFlow = MutableStateFlow<List<DockAppInfo>>(emptyList())
     private val runningTimestampsFlow = MutableStateFlow<Map<String, Long>>(emptyMap())
     private val preferencesStateFlow = MutableStateFlow(DockPreferences())
+    private val hasLoadedPreferencesFlow = MutableStateFlow(false)
     private val isLandscapeFlow = MutableStateFlow(false)
     private val isKeyboardVisibleFlow = MutableStateFlow(false)
 
     private val launcherAppsCallback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = reloadInstalledAppsAsync()
-        override fun onPackageAdded(packageName: String, user: UserHandle) = reloadInstalledAppsAsync()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = reloadInstalledAppsAsync()
-        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            appsRepository.invalidatePackageIcons(packageName)
             reloadInstalledAppsAsync()
-        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+        }
+
+        override fun onPackageAdded(packageName: String, user: UserHandle) {
+            appsRepository.invalidatePackageIcons(packageName)
             reloadInstalledAppsAsync()
+        }
+
+        override fun onPackageChanged(packageName: String, user: UserHandle) {
+            appsRepository.invalidatePackageIcons(packageName)
+            reloadInstalledAppsAsync()
+        }
+
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
+            packageNames.forEach { appsRepository.invalidatePackageIcons(it) }
+            reloadInstalledAppsAsync()
+        }
+
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
+            packageNames.forEach { appsRepository.invalidatePackageIcons(it) }
+            reloadInstalledAppsAsync()
+        }
+
         override fun onPackagesSuspended(packageNames: Array<out String>?, user: UserHandle?) =
             reloadInstalledAppsAsync()
+
         override fun onPackagesUnsuspended(packageNames: Array<out String>?, user: UserHandle?) =
             reloadInstalledAppsAsync()
     }
 
     private val profileChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            appsRepository.clearIconCache()
             reloadInstalledAppsAsync()
         }
     }
 
     private fun reloadInstalledAppsAsync() {
-        serviceScope.launch {
+        reloadAppsJob?.cancel()
+        reloadAppsJob = serviceScope.launch {
+            delay(150L)
             val apps = appsRepository.loadInstalledApps()
             if (apps.isNotEmpty()) {
                 installedAppsFlow.value = apps
@@ -174,6 +200,7 @@ class DockOverlayService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        isDraggingSidebar = false
         updateLandscapeState(newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE || isDisplayWiderThanTall())
         keyboardProbeView?.let { evaluateKeyboardVisibility(it) }
         updateOverlayLayout(preferencesStateFlow.value)
@@ -237,7 +264,14 @@ class DockOverlayService : Service() {
 
         serviceScope.launch {
             preferencesRepository.preferencesFlow.collectLatest { prefs ->
+                val positionChanged = lastDockPosition != null && lastDockPosition != prefs.dockPosition
+                lastDockPosition = prefs.dockPosition
+                if (positionChanged) {
+                    isDraggingSidebar = false
+                    measuredOverlayHeightPx = 0
+                }
                 preferencesStateFlow.value = prefs
+                hasLoadedPreferencesFlow.value = true
                 if (!isDraggingSidebar) {
                     updateOverlayLayout(prefs)
                 }
@@ -245,13 +279,19 @@ class DockOverlayService : Service() {
         }
 
         serviceScope.launch {
-            isKeyboardVisibleFlow.collectLatest {
+            isKeyboardVisibleFlow.collectLatest { visible ->
+                if (visible && preferencesStateFlow.value.autoHideOnKeyboard) {
+                    isDraggingSidebar = false
+                }
                 updateOverlayLayout(preferencesStateFlow.value)
             }
         }
 
         serviceScope.launch {
-            isLandscapeFlow.collectLatest {
+            isLandscapeFlow.collectLatest { landscape ->
+                if (landscape && preferencesStateFlow.value.landscapeMode == LandscapeDockMode.AUTO_HIDE) {
+                    isDraggingSidebar = false
+                }
                 updateOverlayLayout(preferencesStateFlow.value)
             }
         }
@@ -437,10 +477,19 @@ class DockOverlayService : Service() {
             setViewTreeSavedStateRegistryOwner(lifecycleOwner)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-                if (v.height > 0 && v.height != measuredOverlayHeightPx) {
+                val prefs = preferencesStateFlow.value
+                val hiddenForKeyboard = prefs.autoHideOnKeyboard && isKeyboardVisibleFlow.value
+                val hiddenForLandscape = prefs.landscapeMode == LandscapeDockMode.AUTO_HIDE && isLandscapeFlow.value
+                if (hasLoadedPreferencesFlow.value &&
+                    !hiddenForKeyboard &&
+                    !hiddenForLandscape &&
+                    prefs.dockPosition.isVerticalSidebar &&
+                    v.height > 0 &&
+                    v.height != measuredOverlayHeightPx
+                ) {
                     measuredOverlayHeightPx = v.height
-                    if (!isDraggingSidebar && preferencesStateFlow.value.dockPosition.isVerticalSidebar) {
-                        updateOverlayLayout(preferencesStateFlow.value)
+                    if (!isDraggingSidebar) {
+                        updateOverlayLayout(prefs)
                     }
                 }
             }
@@ -449,6 +498,7 @@ class DockOverlayService : Service() {
                     val installed by installedAppsFlow.collectAsState()
                     val runningMap by runningTimestampsFlow.collectAsState()
                     val prefs by preferencesStateFlow.collectAsState()
+                    val hasLoadedPrefs by hasLoadedPreferencesFlow.collectAsState()
                     val isLandscape by isLandscapeFlow.collectAsState()
                     val isKeyboardVisible by isKeyboardVisibleFlow.collectAsState()
                     val hiddenForKeyboard = prefs.autoHideOnKeyboard && isKeyboardVisible
@@ -485,7 +535,7 @@ class DockOverlayService : Service() {
 
                     Box(contentAlignment = alignment) {
                         AnimatedVisibility(
-                            visible = !hiddenForKeyboard && !hiddenForLandscape,
+                            visible = hasLoadedPrefs && !hiddenForKeyboard && !hiddenForLandscape,
                             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.94f),
                             exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.94f)
                         ) {
@@ -691,6 +741,9 @@ class DockOverlayService : Service() {
 
     private fun detachOverlayWindow() {
         keyboardProbeView?.let { probe ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { probe.setOnApplyWindowInsetsListener(null) }
+            }
             keyboardGlobalLayoutListener?.let { listener ->
                 runCatching { probe.viewTreeObserver.removeOnGlobalLayoutListener(listener) }
             }
@@ -710,6 +763,8 @@ class DockOverlayService : Service() {
         overlayLifecycleOwner?.onDestroy()
         overlayLifecycleOwner = null
         layoutParams = null
+        measuredOverlayHeightPx = 0
+        isDraggingSidebar = false
     }
 
     private fun createNotificationChannel() {
@@ -749,7 +804,7 @@ class DockOverlayService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_mimdock)
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
             .setOngoing(true)

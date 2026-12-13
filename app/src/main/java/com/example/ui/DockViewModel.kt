@@ -1,8 +1,12 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -21,6 +25,7 @@ import com.example.model.DockTab
 import com.example.model.LandscapeDockMode
 import com.example.model.PermissionStatus
 import com.example.service.DockOverlayState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,18 +78,47 @@ class DockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val launcherApps = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
+    private var isProfileReceiverRegistered = false
+    private var reloadAppsJob: Job? = null
+
     private val launcherAppsCallback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = reloadAppsFromProfileChange()
-        override fun onPackageAdded(packageName: String, user: UserHandle) = reloadAppsFromProfileChange()
-        override fun onPackageChanged(packageName: String, user: UserHandle) = reloadAppsFromProfileChange()
-        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            installedAppsRepository.invalidatePackageIcons(packageName)
             reloadAppsFromProfileChange()
-        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+        }
+
+        override fun onPackageAdded(packageName: String, user: UserHandle) {
+            installedAppsRepository.invalidatePackageIcons(packageName)
             reloadAppsFromProfileChange()
+        }
+
+        override fun onPackageChanged(packageName: String, user: UserHandle) {
+            installedAppsRepository.invalidatePackageIcons(packageName)
+            reloadAppsFromProfileChange()
+        }
+
+        override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
+            packageNames.forEach { installedAppsRepository.invalidatePackageIcons(it) }
+            reloadAppsFromProfileChange()
+        }
+
+        override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
+            packageNames.forEach { installedAppsRepository.invalidatePackageIcons(it) }
+            reloadAppsFromProfileChange()
+        }
+
         override fun onPackagesSuspended(packageNames: Array<out String>?, user: UserHandle?) =
             reloadAppsFromProfileChange()
+
         override fun onPackagesUnsuspended(packageNames: Array<out String>?, user: UserHandle?) =
             reloadAppsFromProfileChange()
+    }
+
+    private val profileChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            installedAppsRepository.clearIconCache()
+            reloadAppsFromProfileChange()
+        }
     }
 
     val uiState: StateFlow<DockUiState> = combine(
@@ -148,10 +182,30 @@ class DockViewModel(application: Application) : AndroidViewModel(application) {
         runCatching {
             launcherApps?.registerCallback(launcherAppsCallback, Handler(Looper.getMainLooper()))
         }
+        if (!isProfileReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_MANAGED_PROFILE_ADDED)
+                addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
+                addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
+                addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+                addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    appContext.registerReceiver(profileChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    appContext.registerReceiver(profileChangeReceiver, filter)
+                }
+                isProfileReceiverRegistered = true
+            }
+        }
     }
 
     private fun reloadAppsFromProfileChange() {
-        viewModelScope.launch {
+        reloadAppsJob?.cancel()
+        reloadAppsJob = viewModelScope.launch {
+            delay(150L)
             val apps = installedAppsRepository.loadInstalledApps()
             if (apps.isNotEmpty()) {
                 rawInstalledAppsFlow.value = apps
@@ -162,6 +216,10 @@ class DockViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         runCatching { launcherApps?.unregisterCallback(launcherAppsCallback) }
+        if (isProfileReceiverRegistered) {
+            runCatching { appContext.unregisterReceiver(profileChangeReceiver) }
+            isProfileReceiverRegistered = false
+        }
         super.onCleared()
     }
 

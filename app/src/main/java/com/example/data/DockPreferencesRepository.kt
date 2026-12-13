@@ -88,10 +88,11 @@ class DockPreferencesRepository(private val context: Context) {
             val updated = if (packageName in current) {
                 current.filterNot { it == packageName }
             } else {
+                if (current.size >= MAX_PINNED_APPS) return@edit
                 // Pinning a previously hidden app unhides it automatically
                 hidden.remove(packageName)
                 prefs[Keys.HIDDEN_PACKAGES] = hidden.joinToString(PACKAGE_DELIMITER)
-                (current + packageName).take(MAX_PINNED_APPS)
+                current + packageName
             }
             prefs[Keys.PINNED_PACKAGES] = updated.joinToString(PACKAGE_DELIMITER)
             prefs[Keys.INITIALIZED_DEFAULTS] = true

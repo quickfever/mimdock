@@ -1005,16 +1005,19 @@ fun AppsPickerTab(
                 CircularProgressIndicator(color = AppleBlue)
             }
         } else if (filteredApps.isEmpty()) {
+            val isSearching = uiState.searchQuery.isNotBlank()
             EmptyGlassHint(
-                icon = when (uiState.appsFilter) {
-                    AppsFilter.HIDDEN -> Icons.Rounded.VisibilityOff
-                    AppsFilter.WORK -> Icons.Rounded.WorkOutline
+                icon = when {
+                    isSearching -> Icons.Rounded.Search
+                    uiState.appsFilter == AppsFilter.HIDDEN -> Icons.Rounded.VisibilityOff
+                    uiState.appsFilter == AppsFilter.WORK -> Icons.Rounded.WorkOutline
                     else -> Icons.Rounded.Search
                 },
                 message = stringResource(
-                    when (uiState.appsFilter) {
-                        AppsFilter.HIDDEN -> R.string.apps_empty_hidden
-                        AppsFilter.WORK -> R.string.apps_empty_work
+                    when {
+                        isSearching -> R.string.apps_empty_search
+                        uiState.appsFilter == AppsFilter.HIDDEN -> R.string.apps_empty_hidden
+                        uiState.appsFilter == AppsFilter.WORK -> R.string.apps_empty_work
                         else -> R.string.apps_empty_search
                     }
                 )
